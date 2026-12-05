@@ -16,7 +16,11 @@ const auctionGrid = document.querySelector(".auction-grid");
 const mainContent = document.querySelector("main");
 
 
-/* Create an HTML element safely using textContent for user data. */
+/*
+ * Create a reusable DOM element for a dynamically rendered text value.
+ * Assigning content through textContent keeps auction data as plain text and
+ * prevents values received from the server from being interpreted as markup.
+ */
 function createTextElement(tagName, className, text) {
     // Create the requested HTML element.
     const element = document.createElement(tagName);
@@ -33,7 +37,11 @@ function createTextElement(tagName, className, text) {
 }
 
 
-/* Update one product card using the latest server data. */
+/*
+ * Synchronize an existing auction card with one item from the latest API
+ * response. The server remains authoritative; this function only updates the
+ * visible price, bidder, status, and controls for that item.
+ */
 function updateAuctionCard(item) {
     // Find the existing card for this product using its item ID.
     const existingCard = auctionGrid.querySelector(
@@ -111,7 +119,11 @@ function updateAuctionCard(item) {
 }
 
 
-/* Fetch the latest auction data from the Flask endpoint. */
+/*
+ * Retrieve the current item snapshot from Flask and apply it to the page.
+ * A single in-flight request is allowed so slow network responses cannot
+ * accumulate into overlapping refreshes.
+ */
 async function refreshAuctionData() {
     // Avoid overlapping requests if one takes longer than expected.
     if (refreshInProgress) {
@@ -156,6 +168,6 @@ async function refreshAuctionData() {
 }
 
 
-/* Start refreshing immediately and then repeat at regular intervals. */
+/* Request an initial snapshot, then keep the displayed auction state current. */
 refreshAuctionData();
 setInterval(refreshAuctionData, REFRESH_INTERVAL_MS);

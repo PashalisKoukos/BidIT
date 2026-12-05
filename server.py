@@ -1,3 +1,10 @@
+"""Run the threaded TCP server that coordinates all COT/1 auctions.
+
+The server is the authoritative owner of item prices, bidder identities,
+auction deadlines, and client sessions. Network clients communicate with it
+through newline-delimited COT/1 messages.
+"""
+
 import json
 import random
 import socket
@@ -22,7 +29,11 @@ ITEMS_FILE = Path(__file__).with_name("items.json")
 
 
 def load_items():
-    """Load and validate auction items from the external JSON file."""
+    """Load item definitions and validate their required auction fields.
+
+    The returned dictionaries contain the mutable state used by the server;
+    deadline values are assigned later during server initialization.
+    """
     try:
         with ITEMS_FILE.open("r", encoding="utf-8") as json_file:
             data = json.load(json_file)
@@ -113,7 +124,7 @@ send_locks = {}
 
 
 def find_item(item_id):
-    """Find an auction item by its unique ID."""
+    """Return the in-memory auction record matching ``item_id``, if present."""
     for item in items:
         if item["item_id"] == item_id:
             return item
@@ -121,12 +132,17 @@ def find_item(item_id):
 
 
 def format_price(price):
-    """Return a price with exactly two decimal places."""
+    """Serialize a monetary value using the protocol's two-decimal format."""
     return f"{price:.2f}"
 
 
 def send_message(client_socket, message):
-    """Send one newline-terminated COT/1 message to a connected client."""
+    """Send one complete COT/1 line to a registered client socket.
+
+    A per-client lock prevents concurrent broadcasts and direct replies from
+    interleaving bytes. The function reports socket failures to its caller
+    instead of allowing an individual disconnected client to stop the server.
+    """
     # Read the socket-specific lock without holding it during network I/O.
     with state_lock:
         socket_lock = send_locks.get(client_socket)
@@ -145,7 +161,11 @@ def send_message(client_socket, message):
 
 
 def broadcast(message):
-    """Send a server event to every currently connected client."""
+    """Send an event to a snapshot of all registered client connections.
+
+    The shared registry lock is released before writing to sockets so a slow
+    client cannot block session registration or auction-state updates.
+    """
     # Take a snapshot so the clients dictionary is not held during network I/O.
     with state_lock:
         connected_sockets = list(clients.keys())
@@ -156,7 +176,12 @@ def broadcast(message):
 
 
 def auction_timer():
-    """Expire each auction independently when its own deadline is reached."""
+    """Monitor individual deadlines and announce each auction's final result.
+
+    Auction state transitions are protected by ``state_lock``. Winner events
+    are sent only after the lock is released to keep network activity outside
+    the critical section.
+    """
     while True:
         # Check deadlines periodically; expiration may be delayed by up to
         # approximately one second because of this sleep.
@@ -218,7 +243,11 @@ def auction_timer():
 
 
 def handle_client(client_socket, client_address):
-    """Handle one client connection in its own thread."""
+    """Validate and process COT/1 commands for one client session.
+
+    Each accepted socket is handled in a dedicated thread. The connection
+    must register a unique username before requesting items or placing bids.
+    """
     username = None
     print(f"Client connected from {client_address}")
 
@@ -415,7 +444,7 @@ def main():
         server_socket.bind((HOST, PORT))
         server_socket.listen()
 
-        # Ρύθμιση timeout για να λειτουργεί το Ctrl+C απο το τερματικό.
+        # Periodically return from accept() so terminal interrupts are handled promptly.
         server_socket.settimeout(1.0)
 
         print(f"COT/1 server listening on {HOST}:{PORT}")
@@ -443,9 +472,8 @@ def main():
                     daemon=True,
                 )
                 client_thread.start()
-            except socket.timeout :
-                # Αυτό συμβαίνει κάθε 1 δευτερόλεπτο αν δεν συνδεθεί κανείς,
-                # επιτρέποντας στην Python να ελέγξει αν πατήθηκε Ctrl+C!
+            except socket.timeout:
+                # Resume accepting connections after the periodic interrupt check.
                 continue
 
 

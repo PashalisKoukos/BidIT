@@ -1,4 +1,10 @@
 
+"""Provide a terminal client for interactive use of the COT/1 auction server.
+
+The client sends commands on the main thread while a background thread
+receives direct responses and asynchronous auction broadcasts.
+"""
+
 import socket
 import json
 import threading
@@ -9,6 +15,12 @@ PORT = 5000
 
 
 def receive_messages(reader, stop_event):
+    """Read and display server messages until the connection should stop.
+
+    Item-list responses are decoded from JSON, while broadcast messages are
+    presented as live bid or winner notifications. The shared event allows
+    this thread to coordinate shutdown with the command-input loop.
+    """
     # Continuously listen for server responses and broadcast events.
     while not stop_event.is_set():
         try:
