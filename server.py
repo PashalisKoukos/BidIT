@@ -148,7 +148,10 @@ def send_message(client_socket, message):
         socket_lock = send_locks.get(client_socket)
 
     if socket_lock is None:
-        return False
+        # A connection may need an error response before HELLO registers it.
+        # Such a socket is not yet eligible for broadcasts, so a temporary
+        # lock is sufficient to serialize its direct protocol response.
+        socket_lock = threading.Lock()
 
     try:
         # Serialize writes so messages cannot overlap on the same connection.
