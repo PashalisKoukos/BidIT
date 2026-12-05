@@ -97,6 +97,10 @@ python client.py
 ├── client.py        # Terminal CLI Client
 ├── app.py           # Flask Web Application Bridge
 ├── items.json       # Initial item definitions and prices
+├── tests/
+│   ├── test_app.py    # Flask routes and input validation tests
+│   ├── test_server.py # COT/1 protocol and auction state tests
+│   └── README.md      # Test execution instructions
 ├── static/
 │   ├── style.css    # Responsive stylesheet
 │   └── app.js       # Live UI update & polling logic
